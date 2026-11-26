@@ -1,7 +1,12 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
 import { BankAccountPanel } from "@/components/bank-account-panel";
-import { GeneratorPanel } from "@/components/generator-panel";
+import { CnpjValidator } from "@/components/cnpj-validator";
+import {
+  GeneratorPanel,
+  type GenerateRequest,
+  type GeneratorVariant,
+} from "@/components/generator-panel";
 import { ThemeToggle } from "@/components/theme-toggle";
 import {
   Tabs,
@@ -12,8 +17,12 @@ import {
 } from "@/components/ui/tabs";
 import { Toaster } from "@/components/ui/sonner";
 import { formatCPF, generateCPF } from "@/lib/generators/cpf";
-import { formatCNPJ, generateCNPJ } from "@/lib/generators/cnpj";
-import type { ParityOptions } from "@/lib/generators/parity";
+import {
+  formatCNPJ,
+  generateBranches,
+  generateCNPJ,
+  type CNPJKind,
+} from "@/lib/generators/cnpj";
 
 // Tab ativa: o fundo branco agora é a pílula deslizante (<TabsIndicator />), então
 // aqui deixamos o fundo da própria tab transparente (senão apareceria um branco
@@ -21,6 +30,13 @@ import type { ParityOptions } from "@/lib/generators/parity";
 // com a pílula. data-active:hover mantém a fonte escura no hover.
 const activeTabClass =
   "font-normal data-active:font-semibold data-active:bg-transparent dark:data-active:bg-transparent dark:data-active:border-transparent data-active:text-neutral-900 data-active:hover:text-neutral-900 dark:data-active:text-neutral-900 dark:data-active:hover:text-neutral-900 group-data-[variant=default]/tabs-list:data-active:shadow-none";
+
+// Sem paridade no alfanumérico: o 1º caractere pode ser letra (não tem
+// par/ímpar), e forçar um dígito ali tiraria o caso "começa com letra".
+const CNPJ_VARIANTS: (GeneratorVariant & { value: CNPJKind })[] = [
+  { value: "numeric", label: "Numérico" },
+  { value: "alphanumeric", label: "Alfanumérico", parity: false },
+];
 
 // Ordem das tabs, para saber a direção do deslize ao trocar.
 const TAB_ORDER = ["cpf", "cnpj", "conta"];
@@ -110,20 +126,30 @@ function App() {
           <AnimatedHeight>
             <TabsContent value="cpf" className={panelAnim}>
               <GeneratorPanel
-                generate={(options: ParityOptions) =>
-                  generateCPF({ ...options, formatted: false })
+                generate={({ startParity, endParity }: GenerateRequest) =>
+                  generateCPF({ startParity, endParity, formatted: false })
                 }
                 format={formatCPF}
               />
             </TabsContent>
 
-            <TabsContent value="cnpj" className={panelAnim}>
+            <TabsContent
+              value="cnpj"
+              className={`flex flex-col gap-4 ${panelAnim}`}
+            >
               <GeneratorPanel
-                generate={(options: ParityOptions) =>
-                  generateCNPJ({ ...options, formatted: false })
+                generate={({ variant, ...options }: GenerateRequest) =>
+                  generateCNPJ({
+                    ...options,
+                    kind: variant as CNPJKind,
+                    formatted: false,
+                  })
                 }
                 format={formatCNPJ}
+                variants={CNPJ_VARIANTS}
+                branches={generateBranches}
               />
+              <CnpjValidator />
             </TabsContent>
 
             <TabsContent value="conta" className={panelAnim}>
